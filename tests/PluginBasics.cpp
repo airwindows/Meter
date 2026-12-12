@@ -12,15 +12,16 @@ TEST_CASE ("Plugin instance", "[instance]")
 {
     PluginProcessor testPlugin;
 
-    // This lets us use JUCE's MessageManager without leaking.
-    // PluginProcessor might need this if you use the APVTS for example.
-    // You'll also need it for tests that rely on juce::Graphics, juce::Timer, etc.
-    auto gui = juce::ScopedJuceInitialiser_GUI {};
-
     SECTION ("name")
     {
         CHECK_THAT (testPlugin.getName().toStdString(),
             Catch::Matchers::Equals ("Meter"));
+    }
+
+    SECTION ("program name")
+    {
+        // Steinberg's VST3 validator fails plugins whose programs have no name
+        CHECK (testPlugin.getProgramName (0).isNotEmpty());
     }
 }
 
@@ -30,6 +31,11 @@ TEST_CASE ("Plugin instance", "[instance]")
 
 TEST_CASE ("IPP version", "[ipp]")
 {
-    CHECK_THAT (ippsGetLibVersion()->Version, Catch::Matchers::Equals ("2021.10.1 (r0x8e799c51)"));
+    #if defined(__APPLE__)
+        // macOS uses 2021.9.1 from pip wheel (only x86_64 version available)
+        CHECK_THAT (ippsGetLibVersion()->Version, Catch::Matchers::Equals ("2021.9.1 (r0x7e208212)"));
+    #else
+        CHECK_THAT (ippsGetLibVersion()->Version, Catch::Matchers::Equals ("2026.1.0 (r0xfd440fec)"));
+    #endif
 }
 #endif

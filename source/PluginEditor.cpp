@@ -121,7 +121,7 @@ void PluginEditor::sliderDragStarted(juce::Slider *s) {sliderDragInternal(s, tru
 void PluginEditor::sliderDragEnded(juce::Slider *s) {sliderDragInternal(s, false);} //so this section does
 void PluginEditor::sliderDragInternal(juce::Slider *s, bool bv) {if (bv) sliderValueChanged(s);} //nothing
 
-void PluginEditor::updateTrackProperties() {hostTrackColour=processorRef.trackProperties.colour; hostTrackName=processorRef.trackProperties.name; repaint();}
+void PluginEditor::updateTrackProperties() {hostTrackColour=juce::Colour(processorRef.trackProperties.colourARGB.value_or(0)); hostTrackName=processorRef.trackProperties.name.value_or(juce::String()); repaint();}
 
 
 void PluginEditor::updatePluginSize() {

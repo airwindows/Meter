@@ -18,6 +18,8 @@ Name: "clap"; Description: "CLAP plugin"; Types: full custom
 [Setup]
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
+; JUCE 9 needs Windows 10 version 1607 or newer
+MinVersion=10.0.14393
 AppName={#ProductName}
 OutputBaseFilename={#ProductName}-{#Version}-Windows
 AppCopyright=Copyright (C) {#Year} {#Publisher}
