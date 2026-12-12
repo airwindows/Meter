@@ -483,7 +483,11 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             bonusScore = juce::String(100-(int)fmin((cumulativePlus/durationPlus)*100.0,99.0));
             if (bonusScore.compare("100") < 1 && !(bonusScore.compare("10") < 1)) bonusScore = juce::String();
             else bonusScore = bonusScore + "-";
-            if (100-(int)((cumulativePlus/durationPlus)*100.0) > 99 || (int)allMatch < 27) {
+            bool showDirections = (100-(int)((cumulativePlus/durationPlus)*100.0) > 99 || (int)allMatch < 27); //we're going to override for some cases of B ratings
+            if (100-(int)((cumulativePlus/durationPlus)*100.0) < 41 && (int)allMatch > 25) showDirections = false; //and still show a number if it's 40 or better
+            if (100-(int)((cumulativePlus/durationPlus)*100.0) < 11 && (int)allMatch > 24) showDirections = false; //C has to be top 10 to stay
+            if (100-(int)((cumulativePlus/durationPlus)*100.0) < 2) showDirections = false; //#1 score ALWAYS stays no matter what else happens
+            if (showDirections) {
                 bonusScore = juce::String(); //also you have to have correct tonal balance to get into the number zone
                 directionsOpacity = 1.0; //if you're NOT getting into the number zone, directions appear!
                 float directionsHue = backdropColour.getHue()*30.0f; //not always used
