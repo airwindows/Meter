@@ -476,64 +476,56 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             //we're no longer just tracking the largest disparity among these, but total balance among them
             cumulativePlus += (blackLine/(cumulativeAmount));
             if (cumulativePlus > durationPlus*1.618f) cumulativePlus = durationPlus*1.618f;
-            
             directionsOpacity = 0.0;
             directions = juce::String(" ");
-
             bonusScore = juce::String(100-(int)fmin((cumulativePlus/durationPlus)*100.0,99.0));
+            scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //and it's a 0-1.0 measurement to draw a thing
             if (bonusScore.compare("100") < 1 && !(bonusScore.compare("10") < 1)) bonusScore = juce::String();
             else bonusScore = bonusScore + "-";
-            bool showDirections = (100-(int)((cumulativePlus/durationPlus)*100.0) > 99 || (int)allMatch < 27); //we're going to override for some cases of B ratings
-            if (100-(int)((cumulativePlus/durationPlus)*100.0) < 41 && (int)allMatch > 25) showDirections = false; //and still show a number if it's 40 or better
-            if (100-(int)((cumulativePlus/durationPlus)*100.0) < 11 && (int)allMatch > 24) showDirections = false; //C has to be top 10 to stay
-            if (100-(int)((cumulativePlus/durationPlus)*100.0) < 2) showDirections = false; //#1 score ALWAYS stays no matter what else happens
-            if (showDirections) {
-                bonusScore = juce::String(); //also you have to have correct tonal balance to get into the number zone
-                directionsOpacity = 1.0; //if you're NOT getting into the number zone, directions appear!
-                float directionsHue = backdropColour.getHue()*30.0f; //not always used
-                switch ((int)directionsHue) {
-                    case 0:
-                        directions = juce::String("less bright"); break;
-                    case 1:
-                    case 2:
-                    case 3:
-                    case 4:
-                        directions = juce::String("too much air"); break;
-                    case 5:
-                    case 6:
-                    case 7:
-                    case 8:
-                    case 9:
-                        directions = juce::String("allow fullness"); break;
-                    case 10:
-                    case 11:
-                    case 12:
-                    case 13:
-                        directions = juce::String("allow detail"); break;
-                    case 14:
-                    case 15:
-                    case 16:
-                    case 17:
-                    case 18:
-                        directions = juce::String("allow activity"); break;
-                    case 19:
-                    case 20:
-                    case 21:
-                    case 22:
-                        directions = juce::String("less boring"); break;
-                    case 23:
-                    case 24:
-                    case 25:
-                        directions = juce::String("less harrowing"); break;
-                    case 26:
-                    case 27:
-                    case 28:
-                        directions = juce::String("more calm"); break;
-                    case 29:
-                    case 30:
-                        directions = juce::String("less bright"); break;
-                } //this is tone color interpreted as instructions. Not an AI, it's just what you'd do!
-            }
+            directionsOpacity = 1.0; //if you're NOT getting into the score zone, directions appear!
+            float directionsHue = backdropColour.getHue()*30.0f; //not always used
+            switch ((int)directionsHue) {
+                case 0:
+                    directions = juce::String("less bright"); break;
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                    directions = juce::String("too much air"); break;
+                case 5:
+                case 6:
+                case 7:
+                case 8:
+                case 9:
+                    directions = juce::String("allow fullness"); break;
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                    directions = juce::String("allow detail"); break;
+                case 14:
+                case 15:
+                case 16:
+                case 17:
+                case 18:
+                    directions = juce::String("allow activity"); break;
+                case 19:
+                case 20:
+                case 21:
+                case 22:
+                    directions = juce::String("less boring"); break;
+                case 23:
+                case 24:
+                case 25:
+                    directions = juce::String("less harrowing"); break;
+                case 26:
+                case 27:
+                case 28:
+                    directions = juce::String("more calm"); break;
+                case 29:
+                case 30:
+                    directions = juce::String("less bright"); break;
+            } //this is tone color interpreted as instructions. Not an AI, it's just what you'd do!
         }
     }
     
@@ -668,7 +660,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.fillRect(0, (int)(199.0f*vS), getWidth(), 1);
         g.fillRect(0, (int)(399.0f*vS), getWidth(), 1); // meter borders
         g.fillRect(0, (int)(599.0f*vS), getWidth(), 1); // meter borders
-       g.setColour(juce::Colours::darkgrey);
+        g.setColour(juce::Colours::darkgrey);
         g.fillRect(0, (int)(200.0f*vS), getWidth(), 2);
         g.fillRect(0, (int)(400.0f*vS), getWidth(), 2); // meter borders
 
@@ -687,7 +679,13 @@ void AirwindowsMeter::paint(juce::Graphics &g)
     
     g.setColour(juce::Colours::grey);
     g.fillRect((int)dataPosition, 0, 1, (int)(599.0f*vS)); //the moving line
-        
+    
+    float scaleNub = sqrt(vS*64.0f);
+    g.setColour(backdropColour); //set backdrop colour
+    g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f);
+    g.setColour(juce::Colours::black);
+    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f, scaleNub*0.1618f);
+    
     g.setColour (findColour(juce::ResizableWindow::backgroundColourId).interpolatedWith (juce::Colours::black, 0.25f));
     g.fillRect(0, 0, getWidth(), 2);
     g.fillRect(0, 0, 2, getHeight());
