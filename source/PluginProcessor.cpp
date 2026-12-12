@@ -70,7 +70,7 @@ double PluginProcessor::getTailLengthSeconds() const {return 0.0;}
 int PluginProcessor::getNumPrograms() {return 1;}
 int PluginProcessor::getCurrentProgram() {return 0;}
 void PluginProcessor::setCurrentProgram (int index) {juce::ignoreUnused (index);}
-const juce::String PluginProcessor::getProgramName (int index) {juce::ignoreUnused (index); return {};}
+const juce::String PluginProcessor::getProgramName (int index) {juce::ignoreUnused (index); return "Default";} //Steinberg's VST3 validator fails a program that has no name
 void PluginProcessor::changeProgramName (int index, const juce::String& newName) {juce::ignoreUnused (index, newName);}
 
 //==============================================================================
