@@ -480,8 +480,14 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             directions = juce::String(" ");
             bonusScore = juce::String(100-(int)fmin((cumulativePlus/durationPlus)*100.0,99.0));
             scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //and it's a 0-1.0 measurement to draw a thing
-            if (bonusScore.compare("100") < 1 && !(bonusScore.compare("10") < 1)) bonusScore = juce::String();
-            else bonusScore = bonusScore + "-";
+            
+            indicateUp = false;
+            durationUp += 1.0;
+            if (scoreNub >= previousNub) {cumulativeUp = fmin(cumulativeUp+1.2,durationUp); indicateUp = true;}
+            previousNub = scoreNub;
+            
+            if (cumulativeUp*1.1 >= durationUp) bonusScore = "+" + bonusScore;
+            bonusScore = bonusScore + "-";
             directionsOpacity = 1.0; //if you're NOT getting into the score zone, directions appear!
             float directionsHue = backdropColour.getHue()*30.0f; //not always used
             switch ((int)directionsHue) {
@@ -681,10 +687,17 @@ void AirwindowsMeter::paint(juce::Graphics &g)
     g.fillRect((int)dataPosition, 0, 1, (int)(599.0f*vS)); //the moving line
     
     float scaleNub = sqrt(vS*64.0f);
-    g.setColour(backdropColour); //set backdrop colour
+
+    g.setColour(juce::Colour::fromFloatRGBA(pow(cumulativeUp/durationUp,2.0f), pow(cumulativeUp/durationUp,2.0f), pow(cumulativeUp/durationUp,2.0f), 1.0f));
+    
     g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f);
+    
+    if (indicateUp) {
+        g.setColour(juce::Colours::white);
+        g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f, scaleNub*0.5f);
+    }
     g.setColour(juce::Colours::black);
-    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f, scaleNub*0.1618f);
+    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f, scaleNub*0.2f);
     
     g.setColour (findColour(juce::ResizableWindow::backgroundColourId).interpolatedWith (juce::Colours::black, 0.25f));
     g.fillRect(0, 0, getWidth(), 2);

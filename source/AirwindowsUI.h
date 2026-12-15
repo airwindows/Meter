@@ -175,6 +175,10 @@ struct AirwindowsMeter : public juce::Component
     double cumulativePlus = 0.0000001;
     double durationPlus = 0.000001;
     double scoreNub = 0.0;
+    bool indicateUp = false;
+    double cumulativeUp = 0.0000001;
+    double durationUp = 0.0000001;
+    double previousNub = 0.0;
     juce::String totalPackage = juce::String();
     juce::String bonusScore = juce::String();
     juce::String directions = juce::String();
@@ -263,6 +267,10 @@ struct AirwindowsMeter : public juce::Component
         cumulativePlus = 0.0000001;
         durationPlus = 0.00001;
         scoreNub = 0.0;
+        indicateUp = false;
+        cumulativeUp = 0.0000001;
+        durationUp = 0.0000001;
+        previousNub = 0.0;
         power = juce::String();
         detail = juce::String();
         authority = juce::String();
