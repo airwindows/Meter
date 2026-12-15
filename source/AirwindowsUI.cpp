@@ -475,7 +475,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             double cumulativeAmount = sqrt(diffA*diffB*diffC);
             //we're no longer just tracking the largest disparity among these, but total balance among them
             cumulativePlus += (blackLine/(cumulativeAmount));
-            if (cumulativePlus > durationPlus*1.618f) cumulativePlus = durationPlus*1.618f;
+            if (cumulativePlus > durationPlus*1.1f) cumulativePlus = durationPlus*1.1f;
             directionsOpacity = 0.0;
             directions = juce::String(" ");
             bonusScore = juce::String(100-(int)fmin((cumulativePlus/durationPlus)*100.0,99.0));
