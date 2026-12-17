@@ -684,20 +684,18 @@ void AirwindowsMeter::paint(juce::Graphics &g)
     }
     
     g.setColour(juce::Colours::grey);
-    g.fillRect((int)dataPosition, 0, 1, (int)(599.0f*vS)); //the moving line
+    g.fillRect((int)dataPosition, (int)(20.0f*vS), 1, (int)(579.0f*vS)); //the moving line
     
-    float scaleNub = sqrt(vS*64.0f);
+    float scoreFactor = (float)pow(cumulativeUp/durationUp,2.0);
+    float scaleNub = sqrt(vS*animateUp*scoreFactor);
+    
+    if (indicateUp) animateUp = (161.8f+animateUp)*0.618f;
+    else animateUp = fmax(1.0f,animateUp-0.618f);
 
-    g.setColour(juce::Colour::fromFloatRGBA(pow(cumulativeUp/durationUp,2.0f), pow(cumulativeUp/durationUp,2.0f), pow(cumulativeUp/durationUp,2.0f), 1.0f));
-    
-    g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f);
-    
-    if (indicateUp) {
-        g.setColour(juce::Colours::white);
-        g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f, scaleNub*0.5f);
-    }
+    g.setColour(backdropColour.interpolatedWith(juce::Colour::fromFloatRGBA(scoreFactor, scoreFactor, scoreFactor, 1.0f), scoreFactor));
+    g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub))-(scaleNub*0.618f)+sqrt(128.0f*vS)+(20.0f*vS), scaleNub*2.0f, scaleNub*2.0f);
     g.setColour(juce::Colours::black);
-    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub)), scaleNub*2.0f, scaleNub*2.0f, scaleNub*0.2f);
+    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub))-(scaleNub*0.618f)+sqrt(128.0f*vS)+(20.0f*vS), scaleNub*2.0f, scaleNub*2.0f, sqrt(vS)*1.618f);
     
     g.setColour (findColour(juce::ResizableWindow::backgroundColourId).interpolatedWith (juce::Colours::black, 0.25f));
     g.fillRect(0, 0, getWidth(), 2);

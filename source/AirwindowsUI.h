@@ -176,6 +176,7 @@ struct AirwindowsMeter : public juce::Component
     double durationPlus = 0.000001;
     double scoreNub = 0.0;
     bool indicateUp = false;
+    float animateUp = 64.0f;
     double cumulativeUp = 0.0000001;
     double durationUp = 0.0000001;
     double previousNub = 0.0;
@@ -268,6 +269,7 @@ struct AirwindowsMeter : public juce::Component
         durationPlus = 0.00001;
         scoreNub = 0.0;
         indicateUp = false;
+        animateUp = 64.0f;
         cumulativeUp = 0.0000001;
         durationUp = 0.0000001;
         previousNub = 0.0;
