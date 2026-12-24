@@ -164,23 +164,24 @@ struct AirwindowsMeter : public juce::Component
     int displayWidth = 1280;
     int displayHeight = 720;
     unsigned long dataPosition = 0;
-    int peakGrade = 0;
-    int slewGrade = 0;
-    int bassGrade = 0;
-    double peakPrevGrade = 0.0;
-    double slewPrevGrade = 0.0;
-    double bassPrevGrade = 0.0;
-    double cumulative = 0.0000001;
-    double duration = 0.00001;
-    double cumulativePlus = 0.0000001;
-    double durationPlus = 0.000001;
+    float peakBar = 0.0f;
+    float slewBar = 0.0f;
+    float bassBar = 0.0f;
+    float peakBarWidth = 0.0f;
+    float slewBarWidth = 0.0f;
+    float bassBarWidth = 0.0f;
+    double wideFlash = 0.0;
+    double cumulativePlus = 0.0;
+    double durationPlus = 32.0;
+    double blackLine = 0.0;
     double scoreNub = 0.0;
     bool indicateUp = false;
-    float animateUp = 64.0f;
-    double cumulativeUp = 0.0000001;
-    double durationUp = 0.0000001;
+    float animateUp = 32.0;
+    double cumulativeUp = 0.0;
+    double durationUp = 32.0;
     double previousNub = 0.0;
     juce::String totalPackage = juce::String();
+    double numberScore = 10000.0;
     juce::String bonusScore = juce::String();
     juce::String directions = juce::String();
     float directionsOpacity;
@@ -201,6 +202,7 @@ struct AirwindowsMeter : public juce::Component
     double outputShift;
     double sustainedClip;
     bool meterPlaying;
+    bool meterHasReset = false;
     
     std::array<float, totalBins+2> peakTrack; //arrays can be counted from zero and have X elements
     std::array<float, totalBins+2> slewTrack; //there's a place where Meter works with <= totalBins
@@ -227,6 +229,8 @@ struct AirwindowsMeter : public juce::Component
     std::array<float, dataPoints+2> backR;//backdrop red channel: loud
     std::array<float, dataPoints+2> backG;//backdrop green channel: bright
     std::array<float, dataPoints+2> backB;//backdrop blue channel: bass
+    std::array<float, dataPoints+2> backK;//backdrop black dot for balance
+    std::array<float, dataPoints+2> backP;//backdrop position of balance
 
     void pushPeakL(float X) {dataPL[dataPosition] = X; dataPL[dataPosition+1] = X;}
     void pushPeakR(float X) {dataPR[dataPosition] = X; dataPR[dataPosition+1] = X;}
@@ -253,25 +257,26 @@ struct AirwindowsMeter : public juce::Component
 
     void resetArrays(){
         dataPosition = 0;
-        peakGrade = 0;
-        slewGrade = 0;
-        bassGrade = 0;
-        peakPrevGrade = 0.0;
-        slewPrevGrade = 0.0;
-        bassPrevGrade = 0.0; //to bump a grade you have to exceed it persistently
+        peakBar = 0.0f;
+        slewBar = 0.0f;
+        bassBar = 0.0f;
+        peakBarWidth = 0.0f;
+        slewBarWidth = 0.0f;
+        bassBarWidth = 0.0f;
+        wideFlash = 0.0;
         totalPackage = juce::String();
+        numberScore = 101.0;
         bonusScore = juce::String();
         directions = juce::String();
         directionsOpacity = 0.0f;
-        cumulative = 0.0000001;
-        duration = 0.00001;
-        cumulativePlus = 0.0000001;
-        durationPlus = 0.00001;
+        cumulativePlus = 0.0;
+        durationPlus = 32.0;
+        blackLine = 0.0;
         scoreNub = 0.0;
         indicateUp = false;
-        animateUp = 64.0f;
-        cumulativeUp = 0.0000001;
-        durationUp = 0.0000001;
+        animateUp = 32.0;
+        cumulativeUp = 0.0;
+        durationUp = 32.0;
         previousNub = 0.0;
         power = juce::String();
         detail = juce::String();
@@ -320,6 +325,8 @@ struct AirwindowsMeter : public juce::Component
             backR[count] = pluginColour.getFloatRed();
             backG[count] = pluginColour.getFloatGreen();
             backB[count] = pluginColour.getFloatBlue();
+            backK[count] = 0.0f;
+            backP[count] = 0.0f;
         }
         repaint(); //and update the UI to immediately see the result
     }

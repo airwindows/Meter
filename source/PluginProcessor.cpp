@@ -203,8 +203,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     
     double windowSize = (1881.0 / 44100.0)*getSampleRate(); //higher is slower with larger RMS buffers
     double zeroCrossScale = (1.0 / getSampleRate())*44100.0;
-    double beamLinePos = 1.0/getSampleRate();
-    double beamLineWeight = 1.618/getSampleRate();
+    double beamZeroLinePos = 1.0/getSampleRate();
+    double beamZeroLineWeight = 161.8/getSampleRate();
+    double beamRMSLinePos = 1.0/getSampleRate();
+    double beamRMSLineWeight = 161.8/getSampleRate();
+    double beamSlewLinePos = 1.0/getSampleRate();
+    double beamSlewLineWeight = 161.8/getSampleRate();
 
     for (int i = 0; i < buffer.getNumSamples(); ++i)
     {
@@ -228,23 +232,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             previousLeft = inputSampleL;
             previousRight = inputSampleR;
             
-            if (fabs(beamSlewL-currentslewL) < 0.2) beamSlewL = (beamSlewL*(1.0-beamLinePos)) + (currentslewL*beamLinePos);
-            else beamSlewL = (beamSlewL*(1.0-beamLinePos));
-            if (fabs(beamSlewR-currentslewR) < 0.2) beamSlewR = (beamSlewR*(1.0-beamLinePos)) + (currentslewR*beamLinePos);
-            else beamSlewR = (beamSlewR*(1.0-beamLinePos));
-            departureSlewL = (departureSlewL*(1.0-beamLineWeight)) + (fabs(beamSlewL-currentslewL)*beamLineWeight);
-            departureSlewR = (departureSlewR*(1.0-beamLineWeight)) + (fabs(beamSlewR-currentslewR)*beamLineWeight);
+            beamSlewL = (beamSlewL*(1.0-beamSlewLinePos)) + (currentslewL*beamSlewLinePos);
+            beamSlewR = (beamSlewR*(1.0-beamSlewLinePos)) + (currentslewR*beamSlewLinePos);
+            departureSlewL = (departureSlewL*(1.0-beamSlewLineWeight)) + ((beamSlewL-currentslewL)*beamSlewLineWeight);
+            departureSlewR = (departureSlewR*(1.0-beamSlewLineWeight)) + ((beamSlewR-currentslewR)*beamSlewLineWeight);
             
             double rectifiedL = fabs(inputSampleL);
             double rectifiedR = fabs(inputSampleR);
             if (rectifiedL > peakLeft) peakLeft = rectifiedL;
             if (rectifiedR > peakRight) peakRight = rectifiedR;
             
-            beamRMSL = (beamRMSL*(1.0-beamLinePos)) + (rectifiedL*beamLinePos);
-            beamRMSR = (beamRMSR*(1.0-beamLinePos)) + (rectifiedR*beamLinePos);
-            departureRMSL = (departureRMSL*(1.0-beamLineWeight)) + (fabs(fabs(beamRMSL)-holdPeakLeft)*beamLineWeight);
-            departureRMSR = (departureRMSR*(1.0-beamLineWeight)) + (fabs(fabs(beamRMSR)-holdPeakRight)*beamLineWeight);
-            
+            beamRMSL = (beamRMSL*(1.0-beamRMSLinePos)) + (rectifiedL*beamRMSLinePos);
+            beamRMSR = (beamRMSR*(1.0-beamRMSLinePos)) + (rectifiedR*beamRMSLinePos);
+            departureRMSL = (departureRMSL*(1.0-beamRMSLineWeight)) + ((holdPeakLeft-beamRMSL)*beamRMSLineWeight);
+            departureRMSR = (departureRMSR*(1.0-beamRMSLineWeight)) + ((holdPeakRight-beamRMSR)*beamRMSLineWeight);
+
             zeroLeft += zeroCrossScale;
             if (longestZeroLeft < zeroLeft) longestZeroLeft = zeroLeft;
             if (wasPositiveL && inputSampleL < 0.0) {
@@ -267,10 +269,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 holdZeroRight = zeroRight;
                 zeroRight = 0.0;
             }
-            beamZeroL = (beamZeroL*(1.0-beamLinePos)) + (holdZeroLeft*beamLinePos);
-            beamZeroR = (beamZeroR*(1.0-beamLinePos)) + (holdZeroRight*beamLinePos);
-            departureZeroL = (departureZeroL*(1.0-beamLineWeight)) + (fabs(beamZeroL-holdZeroLeft)*beamLineWeight);
-            departureZeroR = (departureZeroR*(1.0-beamLineWeight)) + (fabs(beamZeroR-holdZeroRight)*beamLineWeight);
+            beamZeroL = (beamZeroL*(1.0-beamZeroLinePos)) + (holdZeroLeft*beamZeroLinePos);
+            beamZeroR = (beamZeroR*(1.0-beamZeroLinePos)) + (holdZeroRight*beamZeroLinePos);
+            departureZeroL = (departureZeroL*(1.0-beamZeroLineWeight)) + (fabs(beamZeroL-holdZeroLeft)*beamZeroLineWeight);
+            departureZeroR = (departureZeroR*(1.0-beamZeroLineWeight)) + (fabs(beamZeroR-holdZeroRight)*beamZeroLineWeight);
             
             windowCount++;
         }
@@ -300,20 +302,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             msg.what = AudioToUIMessage::DZER_LEFT; msg.newValue = (float)departureZeroL; audioToUI.push(msg);
             msg.what = AudioToUIMessage::DZER_RIGHT; msg.newValue = (float)departureZeroR; audioToUI.push(msg);
             msg.what = AudioToUIMessage::INCREMENT; msg.newValue = 1200.0f; audioToUI.push(msg);
-            holdPeakLeft = peakLeft;
-            holdPeakRight = peakRight;
+            holdPeakLeft = (peakLeft)*0.382f;
+            holdPeakRight = (peakRight)*0.382f;
             peakLeft = 0.0;
             peakRight = 0.0;
             slewLeft = 0.0;
             slewRight = 0.0; //reset our variables to do the RMS again
             zeroLeft = 0.0;
             zeroRight = 0.0;
-            departureSlewL = 0.0;
-            departureSlewR = 0.0;
-            departureRMSL = 0.0;
-            departureRMSR = 0.0;
-            departureZeroL = 0.0;
-            departureZeroR = 0.0;
+            //departureSlewL = 0.0;
+            //departureSlewR = 0.0;
+            //departureRMSL = 0.0;
+            //departureRMSR = 0.0;
+            //departureZeroL = 0.0;
+            //departureZeroR = 0.0;
             longestZeroLeft = 0.0;
             longestZeroRight = 0.0;
             windowCount = 0;
@@ -354,8 +356,12 @@ void PluginProcessor::processBlock (juce::AudioBuffer<double>& buffer, juce::Mid
     
     double windowSize = (1881.0 / 44100.0)*getSampleRate(); //higher is slower with larger RMS buffers
     double zeroCrossScale = (1.0 / getSampleRate())*44100.0;
-    double beamLinePos = 1.0/getSampleRate();
-    double beamLineWeight = 1.618/getSampleRate();
+    double beamZeroLinePos = 1.0/getSampleRate();
+    double beamZeroLineWeight = 161.8f/getSampleRate();
+    double beamRMSLinePos = 1.0/getSampleRate();
+    double beamRMSLineWeight = 161.8f/getSampleRate();
+    double beamSlewLinePos = 1.618/getSampleRate();
+    double beamSlewLineWeight = 161.8f/getSampleRate();
 
     for (int i = 0; i < buffer.getNumSamples(); ++i)
     {
@@ -379,22 +385,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<double>& buffer, juce::Mid
             previousLeft = inputSampleL;
             previousRight = inputSampleR;
             
-            if (fabs(beamSlewL-currentslewL) < 0.2) beamSlewL = (beamSlewL*(1.0-beamLinePos)) + (currentslewL*beamLinePos);
-            else beamSlewL = (beamSlewL*(1.0-beamLinePos));
-            if (fabs(beamSlewR-currentslewR) < 0.2) beamSlewR = (beamSlewR*(1.0-beamLinePos)) + (currentslewR*beamLinePos);
-            else beamSlewR = (beamSlewR*(1.0-beamLinePos));
-            departureSlewL = (departureSlewL*(1.0-beamLineWeight)) + (fabs(beamSlewL-currentslewL)*beamLineWeight);
-            departureSlewR = (departureSlewR*(1.0-beamLineWeight)) + (fabs(beamSlewR-currentslewR)*beamLineWeight);
+            beamSlewL = (beamSlewL*(1.0-beamSlewLinePos)) + (currentslewL*beamSlewLinePos);
+            beamSlewR = (beamSlewR*(1.0-beamSlewLinePos)) + (currentslewR*beamSlewLinePos);
+            departureSlewL = (departureSlewL*(1.0-beamSlewLineWeight)) + ((beamSlewL-currentslewL)*beamSlewLineWeight);
+            departureSlewR = (departureSlewR*(1.0-beamSlewLineWeight)) + ((beamSlewR-currentslewR)*beamSlewLineWeight);
             
             double rectifiedL = fabs(inputSampleL);
             double rectifiedR = fabs(inputSampleR);
             if (rectifiedL > peakLeft) peakLeft = rectifiedL;
             if (rectifiedR > peakRight) peakRight = rectifiedR;
             
-            beamRMSL = (beamRMSL*(1.0-beamLinePos)) + (rectifiedL*beamLinePos);
-            beamRMSR = (beamRMSR*(1.0-beamLinePos)) + (rectifiedR*beamLinePos);
-            departureRMSL = (departureRMSL*(1.0-beamLineWeight)) + (fabs(fabs(beamRMSL)-holdPeakLeft)*beamLineWeight);
-            departureRMSR = (departureRMSR*(1.0-beamLineWeight)) + (fabs(fabs(beamRMSR)-holdPeakRight)*beamLineWeight);
+            beamRMSL = (beamRMSL*(1.0-beamRMSLinePos)) + (rectifiedL*beamRMSLinePos);
+            beamRMSR = (beamRMSR*(1.0-beamRMSLinePos)) + (rectifiedR*beamRMSLinePos);
+            departureRMSL = (departureRMSL*(1.0-beamRMSLineWeight)) + ((holdPeakLeft-beamRMSL)*beamRMSLineWeight);
+            departureRMSR = (departureRMSR*(1.0-beamRMSLineWeight)) + ((holdPeakRight-beamRMSR)*beamRMSLineWeight);
 
             zeroLeft += zeroCrossScale;
             if (longestZeroLeft < zeroLeft) longestZeroLeft = zeroLeft;
@@ -418,11 +422,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<double>& buffer, juce::Mid
                 holdZeroRight = zeroRight;
                 zeroRight = 0.0;
             }
-            beamZeroL = (beamZeroL*(1.0-beamLinePos)) + (holdZeroLeft*beamLinePos);
-            beamZeroR = (beamZeroR*(1.0-beamLinePos)) + (holdZeroRight*beamLinePos);
-            departureZeroL = (departureZeroL*(1.0-beamLineWeight)) + (fabs(beamZeroL-holdZeroLeft)*beamLineWeight);
-            departureZeroR = (departureZeroR*(1.0-beamLineWeight)) + (fabs(beamZeroR-holdZeroRight)*beamLineWeight);
-            
+            beamZeroL = (beamZeroL*(1.0-beamZeroLinePos)) + (holdZeroLeft*beamZeroLinePos);
+            beamZeroR = (beamZeroR*(1.0-beamZeroLinePos)) + (holdZeroRight*beamZeroLinePos);
+            departureZeroL = (departureZeroL*(1.0-beamZeroLineWeight)) + (fabs(beamZeroL-holdZeroLeft)*beamZeroLineWeight);
+            departureZeroR = (departureZeroR*(1.0-beamZeroLineWeight)) + (fabs(beamZeroR-holdZeroRight)*beamZeroLineWeight);
+
             windowCount++;
         }
         
@@ -451,20 +455,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<double>& buffer, juce::Mid
             msg.what = AudioToUIMessage::DZER_LEFT; msg.newValue = (float)departureZeroL; audioToUI.push(msg);
             msg.what = AudioToUIMessage::DZER_RIGHT; msg.newValue = (float)departureZeroR; audioToUI.push(msg);
             msg.what = AudioToUIMessage::INCREMENT; msg.newValue = 1200.0f; audioToUI.push(msg);
-            holdPeakLeft = peakLeft;
-            holdPeakRight = peakRight;
+            holdPeakLeft = (peakLeft)*0.382f;
+            holdPeakRight = (peakRight)*0.382f;
             peakLeft = 0.0;
             peakRight = 0.0;
             slewLeft = 0.0;
             slewRight = 0.0; //reset our variables to do the RMS again
             zeroLeft = 0.0;
             zeroRight = 0.0;
-            departureSlewL = 0.0;
-            departureSlewR = 0.0;
-            departureRMSL = 0.0;
-            departureRMSR = 0.0;
-            departureZeroL = 0.0;
-            departureZeroR = 0.0;
+            //departureSlewL = 0.0;
+            //departureSlewR = 0.0;
+            //departureRMSL = 0.0;
+            //departureRMSR = 0.0;
+            //departureZeroL = 0.0;
+            //departureZeroR = 0.0;
             longestZeroLeft = 0.0;
             longestZeroRight = 0.0;
             windowCount = 0;

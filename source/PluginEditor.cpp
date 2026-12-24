@@ -19,16 +19,18 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     idleTimer = std::make_unique<IdleTimer>(this);
     idleTimer->startTimer(1000/30); //space between UI screen updates. Larger is slower updates to screen
     
+    setSize (airwindowsLookAndFeel.userWidth, airwindowsLookAndFeel.userHeight);
+    // Make sure that before the constructor has finished, you've set the editor's size to whatever you need it to be.
+    
     meter.pluginColour = airwindowsLookAndFeel.defaultColour;
     meter.setOpaque(true);
-    meter.resetArrays();
     meter.addMouseListener(this, false);
     addAndMakeVisible(meter);
+    meter.resetArrays(); //doubleclicking just fires this again
     meter.outputR = 10.0;
     meter.outputG = 10.0;
     meter.outputB = 10.0;
-    setSize (airwindowsLookAndFeel.userWidth, airwindowsLookAndFeel.userHeight);
-    // Make sure that before the constructor has finished, you've set the editor's size to whatever you need it to be.
+    meter.repaint(); //this isn't working but you can doubleclick the meter to clear the black bar at top
 }
 
 PluginEditor::~PluginEditor(){

@@ -17,7 +17,7 @@ void AirwindowsMeter::mouseDown(const juce::MouseEvent &event)
 void AirwindowsMeter::paint(juce::Graphics &g)
 {
     float vS = displayHeight/600.0f; // short for vScale: everything * this
-    if ((sqrt(vS*61.8f)*1.618f) > 10.0f) {
+    if ((sqrt(vS*90.0f)*1.618f) > 9.0f) {
         g.fillAll(juce::Colours::white); //blank screen before doing anything, unless our draw covers the whole display anyway
         g.setColour(juce::Colours::lightgrey);
         g.fillRect(0,  (int)(29.0f*vS), getWidth(),1); // 3.5k markings
@@ -43,11 +43,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.fillRect(0, (int)(564.9f*vS), getWidth(),1);
         g.fillRect(0, (int)(575.2f*vS), getWidth(),1);
     } else {
-        juce::ColourGradient backdropGradient = juce::ColourGradient::vertical(juce::Colours::white, 0.0f, backdropColour, 600.0f*vS); //600 tall version
-        backdropGradient.addColour((float)gradientMin, backdropColour.interpolatedWith(juce::Colours::white, (float)gradientMin));
-        //the mid point of the gradient goes toward the bottom and goes whiter when everything's in balance
-        g.setFillType(backdropGradient);
-        g.fillAll();
+        g.fillAll(backdropColour);
     } //blank screen before doing anything, unless our draw covers the whole display anyway
     
     for (unsigned long count = 0; count < fmin(displayWidth,5150); ++count) //count through all the points in the array
@@ -65,22 +61,22 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         float slewR = sqrt(dataSR[count])*300.0f;
         float meterZeroL = (sqrt(dataZL[count])*6.0f)-6.0f;
         if (meterZeroL > 192.0f) meterZeroL = 192.0f;
-        float bassL = fmin((sqrt(meterZeroL)*16.2f)-20.0f,199.0f);
+        float bassL = fmin((sqrt(meterZeroL)*16.18033988749894f)-20.0f,199.0f);
         float meterZeroR = (sqrt(dataZR[count])*6.0f)-6.0f;
         if (meterZeroR > 192.0f) meterZeroR = 192.0f;
-        float bassR = fmin((sqrt(meterZeroR)*16.2f)-20.0f,199.0f);
-
-        float beamZ = (sqrt((dataBZL[count]+dataBZR[count])*0.5f)*6.0f)-6.0f;
-        float beamZero = fmax(fmin((sqrt(beamZ)*16.2f)-20.0f,199.0f),0.5f);
-        float departureZero = fmin(6.18033988749894f,(dataDZL[count]*dataDZR[count])*(float)(23000000.0/pow(beamZero,4.0)));
+        float bassR = fmin((sqrt(meterZeroR)*16.18033988749894f)-20.0f,199.0f);
+        float beamZ = (sqrt(fmax(dataBZL[count],dataBZR[count])*0.5f)*6.0f)-6.0f;
         
-        float beamRMS = fmin(199.0f,sqrt(dataBRL[count]+dataBRR[count])*140.0f);
-        float departureRMS = fmin(6.18033988749894f,(dataDRL[count]*dataDRR[count])*12000.0f);
+        float beamZero = fmax((sqrt(beamZ)*20.3f)-20.0f,0.618033988749894f); //this lines up with direct frequency
+        float departureZero = fmin(fmax(dataDZL[count],dataDZR[count]) * (float)(1.618f/sqrt(beamZero)),fmax(peakL,peakR)*0.05f);
         
-        float beamSlew = fmin(199.0f,sqrt(dataBSL[count]+dataBSR[count])*618.033988749894f);
-        float departureSlew = fmin(6.18033988749894f/(1.0f+(fmax(beamSlew-186.0f,0.0f)*0.2f)),
-                                   fmax(0.0f,(5.0f-(dataDSL[count]+dataDSR[count])) * sqrt(fmax(dataBSL[count],dataBSR[count]))) * 6.18033988749894f);
-        if (beamSlew > 198.0f) departureSlew = 199.0f-beamSlew; //narrow to sub-one-pixel line, even zero
+        float beamRMS = sqrt(fmax(dataBRL[count],dataBRR[count]))*205.0f; //this lines up with dB markings
+        float departureRMS = sqrt(fabs(fmax(dataDRL[count],dataDRR[count]) * 16.18033988749894f))/(fabs(fmax(dataBRL[count],dataBRR[count]))+0.075f);
+        
+        float beamSlew = sqrt(fmax(dataBSL[count],dataBSR[count]))*825.0f; //this lines up with lead voc on Helter Skelter hitting the top line
+        float departureSlew = (0.001f/fmax(pow(fmax(dataDSL[count],dataDSR[count]),2.0f),0.0001f)) * (float)fmin(fmax(dataPL[count]*dataPL[count]*4.0,dataPR[count]*dataPR[count]*4.0),1.0f);
+        //the correction with Peak is to stop literal near-silence from being hyper-high-score for no good reason
+        
         //begin draw dots on meters L
         if (peakL > 197.0f) {
             g.setColour(juce::Colour(255, 0, 0));
@@ -90,8 +86,9 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         } else sustainedClip = 180.0f;
         
         g.setColour(juce::Colour(0, 0, 0));
-        g.fillRect((float)count, (float)(beamZero*vS), 1.0f, departureZero*vS); //draw beamZero
-        g.fillRect((float)count, (float)((400.0f-beamRMS)*vS), 1.0f, departureRMS*vS); //draw beamRMS
+        g.fillRect((float)count, (float)((beamZero-(departureZero)*0.5f)*vS), 1.0f, departureZero*vS); //draw beamZero
+        g.fillRect((float)count, (float)((400.0f-(beamRMS+departureRMS))*vS), 1.0f, departureRMS*vS); //draw beamRMS
+        g.fillRect((float)count, (float)((400.0f-beamRMS)*vS), 1.0f, 1.618f); //even when very thin
         g.fillRect((float)count, (float)((600.0f-beamSlew)*vS), 1.0f, departureSlew*vS); //draw beamSlew
 
         psDotSizeL = (dataPL[count]*64.0f) / (fabs((peakL*0.945433426957143f)-slewL)+6.18033988749894f);
@@ -136,8 +133,10 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         if (bassR < 199.0f-(bassDotSizeR+fmax(pow(peakR/140.0f,4.0f),0.0f))) g.fillRect((float)count, bassR*vS, bassDotSizeR+fmax(pow(peakR/140.0f,4.0f),0.0f), (bassDotSizeR+fmax(pow(peakL/140.0f,4.0f),0.0f))*vS); //zero cross subs
         //end draw dots on meters R
         
-        g.setColour(juce::Colour::fromFloatRGBA(backR[count], backG[count], backB[count], 1.0f)); //set backdrop colour
+        g.setColour(juce::Colour::fromFloatRGBA(backR[count], backG[count], backB[count], 1.0f));
         g.fillRect((float)(count)-0.25f, 0.0f, 1.5f, 19.5f*vS); //top bar
+        g.setColour(juce::Colours::black); g.setOpacity(backK[count]);
+        g.fillRect((float)(count)-0.25f, (backP[count]-backB[count])*vS, 1.5f, (1.0f+backB[count])*vS); //dots
         
         unsigned long bintracker;
         bintracker = (unsigned long)((peakL-((180.0f-sustainedClip)*1.618033988749894f)) * (0.005f*(float)totalBins));
@@ -183,470 +182,89 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             //sin(3.1415) does a sine weighting on zero cross meter, but resists overweighting midrange sections
             bassScore += (float)sin(bassTrack[binscale]) * sinScale;
         }
-        if (count < dataPosition && count > dataPosition-2) {
-            outputB += peakScore;
-            outputR += slewScore;
-            outputG += bassScore;
-            outputVol = sqrt(fmax(fmax(dataPL[count],dataPR[count]),fmax(dataSL[count],dataSR[count])));
+        
+        if (count == (unsigned long)dataPosition-1) { //only update score display more infrequently
+            outputVol = (sqrt(fmax(dataPL[count],dataPR[count]))+outputVol)*0.5;
+            outputB += peakScore*1.268f;
+            outputR += slewScore*(1.85-outputVol);
+            outputG += bassScore*1.0879f;
             //our volume measurement gets kicked up towards 0 by peak or slew
-        }
-        if (dataPosition == count) {
-            float applyCurve = (float)fmin(fmin(outputR,outputG),outputB) / (float)fmax(fmax(outputR+0.000001f,outputG),outputB);
-            applyCurve = 1.0f-pow(1.0f-applyCurve,1.618033988749894f);
-            cumulative += applyCurve * outputVol;
-            duration += outputVol;
-            //when loudness rises it will be paying proportionally more attention to the balance.
-            //that means on varying tracks it'll care more about the main part than intros/outros.
-        }
-        if (count == (unsigned long)dataPosition-1) { //only update text score display more infrequently
-            if (pow(peakScore, 1.618033988749894f) > peakPrevGrade) peakPrevGrade = (peakPrevGrade*0.9)+(pow(peakScore, 1.618033988749894f)*0.1);
-            if (pow(slewScore, 1.618033988749894f) > slewPrevGrade) slewPrevGrade = (slewPrevGrade*0.9)+(pow(slewScore, 1.618033988749894f)*0.1);
-            if (pow(bassScore, 1.618033988749894f) > bassPrevGrade) bassPrevGrade = (bassPrevGrade*0.9)+(pow(bassScore, 1.618033988749894f)*0.1);
-            peakGrade = (int)peakPrevGrade; //directly store the value so we can
-            slewGrade = (int)slewPrevGrade; //always check to see if it's been higher
-            bassGrade = (int)bassPrevGrade; //for two measurements in a row.
+            peakBar = pow(peakScore, 1.618033988749894f)*1.268f;
+            slewBar = pow(slewScore, 1.618033988749894f)*(float)(1.85-outputVol);
+            bassBar = pow(bassScore, 1.618033988749894f)*1.0879f;
+            peakBarWidth = departureRMS;
+            slewBarWidth = departureSlew;
+            bassBarWidth = departureZero;
+            durationPlus += (outputVol*0.5)+0.5; //helps stop punishing fades with score collapse
+            blackLine = sqrt(departureZero * departureRMS * departureSlew)*0.3f; //this produces the basis for our number score
             
-            if (peakGrade < 0) peakGrade = 0;
-            if (peakGrade > 28) peakGrade = 28;
-            switch (peakGrade) {
-                case 0:
-                    power = juce::String("q"); break;
-                case 1:
-                    power = juce::String("p"); break;
-                case 2:
-                    power = juce::String("o"); break;
-                case 3:
-                    power = juce::String("n"); break;
-                case 4:
-                    power = juce::String("m"); break;
-                case 5:
-                    power = juce::String("l"); break;
-                case 6:
-                    power = juce::String("k"); break;
-                case 7:
-                    power = juce::String("j"); break;
-                case 8:
-                    power = juce::String("i"); break;
-                case 9:
-                    power = juce::String("h"); break;
-                case 10:
-                    power = juce::String("g"); break;
-                case 11:
-                    power = juce::String("f"); break;
-                case 12:
-                    power = juce::String("e"); break;
-                case 13:
-                    power = juce::String("d"); break;
-                case 14:
-                    power = juce::String("c"); break;
-                case 15:
-                    power = juce::String("b"); break;
-                case 16:
-                    power = juce::String("a"); break;
-                case 17:
-                    power = juce::String("A"); break;
-                case 18:
-                    power = juce::String("B"); break;
-                case 19:
-                    power = juce::String("C"); break;
-                case 20:
-                    power = juce::String("D"); break;
-                case 21:
-                    power = juce::String("E"); break;
-                case 22:
-                    power = juce::String("F"); break;
-                case 23:
-                    power = juce::String("G"); break;
-                case 24:
-                    power = juce::String("H"); break;
-                case 25:
-                    power = juce::String("I"); break;
-                case 26:
-                    power = juce::String("J"); break;
-                case 27:
-                    power = juce::String("K"); break;
-                case 28:
-                    power = juce::String("L"); break;
-            } //this is our letter score, incorporating all the measurements
-            
-            if (slewGrade < 0) slewGrade = 0;
-            if (slewGrade > 32) slewGrade = 32;
-            switch (slewGrade) {
-                case 0:
-                    detail = juce::String("t"); break;
-                case 1:
-                    detail = juce::String("s"); break;
-                case 2:
-                    detail = juce::String("r"); break;
-                case 3:
-                    detail = juce::String("q"); break;
-                case 4:
-                    detail = juce::String("p"); break;
-                case 5:
-                    detail = juce::String("o"); break;
-                case 6:
-                    detail = juce::String("n"); break;
-                case 7:
-                    detail = juce::String("m"); break;
-                case 8:
-                    detail = juce::String("l"); break;
-                case 9:
-                    detail = juce::String("k"); break;
-                case 10:
-                    detail = juce::String("j"); break;
-                case 11:
-                    detail = juce::String("i"); break;
-                case 12:
-                    detail = juce::String("h"); break;
-                case 13:
-                    detail = juce::String("g"); break;
-                case 14:
-                    detail = juce::String("f"); break;
-                case 15:
-                    detail = juce::String("e"); break;
-                case 16:
-                    detail = juce::String("d"); break;
-                case 17:
-                    detail = juce::String("c"); break;
-                case 18:
-                    detail = juce::String("b"); break;
-                case 19:
-                    detail = juce::String("a"); break;
-                case 20:
-                    detail = juce::String("A"); break;
-                case 21:
-                    detail = juce::String("B"); break;
-                case 22:
-                    detail = juce::String("C"); break;
-                case 23:
-                    detail = juce::String("D"); break;
-                case 24:
-                    detail = juce::String("E"); break;
-                case 25:
-                    detail = juce::String("F"); break;
-                case 26:
-                    detail = juce::String("G"); break;
-                case 27:
-                    detail = juce::String("H"); break;
-                case 28:
-                    detail = juce::String("I"); break;
-                case 29:
-                    detail = juce::String("J"); break;
-                case 30:
-                    detail = juce::String("K"); break;
-                case 31:
-                    detail = juce::String("L"); break;
-                case 32:
-                    detail = juce::String("M"); break;
-            } //this is our two letter score, incorporating all the measurements
-            
-            if (bassGrade < 0) bassGrade = 0;
-            if (bassGrade > 28) bassGrade = 28;
-            switch (bassGrade) {
-                case 0:
-                    authority = juce::String("p"); break;
-                case 1:
-                    authority = juce::String("o"); break;
-                case 2:
-                    authority = juce::String("n"); break;
-                case 3:
-                    authority = juce::String("m"); break;
-                case 4:
-                    authority = juce::String("l"); break;
-                case 5:
-                    authority = juce::String("k"); break;
-                case 6:
-                    authority = juce::String("j"); break;
-                case 7:
-                    authority = juce::String("i"); break;
-                case 8:
-                    authority = juce::String("h"); break;
-                case 9:
-                    authority = juce::String("g"); break;
-                case 10:
-                    authority = juce::String("f"); break;
-                case 11:
-                    authority = juce::String("e"); break;
-                case 12:
-                    authority = juce::String("d"); break;
-                case 13:
-                    authority = juce::String("c"); break;
-                case 14:
-                    authority = juce::String("b"); break;
-                case 15:
-                    authority = juce::String("a"); break;
-                case 16:
-                    authority = juce::String("A"); break;
-                case 17:
-                    authority = juce::String("B"); break;
-                case 18:
-                    authority = juce::String("C"); break;
-                case 19:
-                    authority = juce::String("D"); break;
-                case 20:
-                    authority = juce::String("E"); break;
-                case 21:
-                    authority = juce::String("F"); break;
-                case 22:
-                    authority = juce::String("G"); break;
-                case 23:
-                    authority = juce::String("H"); break;
-                case 24:
-                    authority = juce::String("I"); break;
-                case 25:
-                    authority = juce::String("J"); break;
-                case 26:
-                    authority = juce::String("K"); break;
-                case 27:
-                    authority = juce::String("L"); break;
-                case 28:
-                    authority = juce::String("M"); break;
-            } //this is our letter score, incorporating all the measurements
-            
-            totalPackage = juce::String(" ");
-            double allMatch = (1.0-pow(1.0-(cumulative/duration),1.618033988749894))*27.618033988749894;
-            if (allMatch < 0.0) allMatch = 0.0;
-            if (allMatch > 27.0) allMatch = 27.0;
-            switch ((int)allMatch) {
-                case 0:
-                    totalPackage = juce::String(" "); break;
-                case 1:
-                    totalPackage = juce::String(" "); break;
-                case 2:
-                    totalPackage = juce::String("Z"); break;
-                case 3:
-                    totalPackage = juce::String("Y"); break;
-                case 4:
-                    totalPackage = juce::String("X"); break;
-                case 5:
-                    totalPackage = juce::String("W"); break;
-                case 6:
-                    totalPackage = juce::String("V"); break;
-                case 7:
-                    totalPackage = juce::String("U"); break;
-                case 8:
-                    totalPackage = juce::String("T"); break;
-                case 9:
-                    totalPackage = juce::String("S"); break;
-                case 10:
-                    totalPackage = juce::String("R"); break;
-                case 11:
-                    totalPackage = juce::String("Q"); break;
-                case 12:
-                    totalPackage = juce::String("P"); break;
-                case 13:
-                    totalPackage = juce::String("O"); break;
-                case 14:
-                    totalPackage = juce::String("N"); break;
-                case 15:
-                    totalPackage = juce::String("M"); break;
-                case 16:
-                    totalPackage = juce::String("L"); break;
-                case 17:
-                    totalPackage = juce::String("K"); break;
-                case 18:
-                    totalPackage = juce::String("J"); break;
-                case 19:
-                    totalPackage = juce::String("I"); break;
-                case 20:
-                    totalPackage = juce::String("H"); break;
-                case 21:
-                    totalPackage = juce::String("G"); break;
-                case 22:
-                    totalPackage = juce::String("F"); break;
-                case 23:
-                    totalPackage = juce::String("E"); break;
-                case 24:
-                    totalPackage = juce::String("D"); break;
-                case 25:
-                    totalPackage = juce::String("C"); break;
-                case 26:
-                    totalPackage = juce::String("B"); break;
-                case 27:
-                    totalPackage = juce::String("A"); break;
-            } //this is our letter score, incorporating all the measurements
-            
-            durationPlus += 1.0;
-            double blackLine = sqrt(departureZero * departureRMS * departureSlew)*0.3;
-            //for future reference, D is raw departure and B is raw beam, so this is all slew related here, could do with other influences
-            double diffA = fabs(peakPrevGrade - (slewPrevGrade-3.0))+1.0; //bass a = 15
-            double diffB = fabs(bassPrevGrade - (slewPrevGrade-4.0))+1.0; //peak a = 16
-            double diffC = fabs((peakPrevGrade-1.0) - bassPrevGrade)+1.0; //slew a = 19
+            double diffA = fabs(peakBar - slewBar)+1.0;
+            double diffB = fabs(bassBar - slewBar)+1.0;
+            double diffC = fabs(peakBar - bassBar)+1.0;
             double cumulativeAmount = sqrt(diffA*diffB*diffC);
-            //we're no longer just tracking the largest disparity among these, but total balance among them
-            cumulativePlus += (blackLine/(cumulativeAmount));
-            if (cumulativePlus > durationPlus*1.1f) cumulativePlus = durationPlus*1.1f;
-            directionsOpacity = 0.0;
-            directions = juce::String(" ");
-            bonusScore = juce::String(100-(int)fmin((cumulativePlus/durationPlus)*100.0,99.0));
-            scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //and it's a 0-1.0 measurement to draw a thing
             
+            wideFlash = (5000.0f*outputVol)/cumulativeAmount;
+            cumulativePlus += blackLine/cumulativeAmount;
+            
+            backK[count] = (float)pow((blackLine*0.618033988749894)/cumulativeAmount,1.618033988749894); //opacity of dot on color bar
+            backP[count] = 19.0f-((peakBar+slewBar+bassBar)*0.3333f); //rough positioning of dot on color bar
+            
+            if (cumulativePlus > durationPlus) cumulativePlus = durationPlus;
+            numberScore = (1.0/pow(pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894),1.618033988749894));
+            if (numberScore < 1000.0) bonusScore = juce::String((int)numberScore);
+            else bonusScore = juce::String(" ");
+            scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //only for uppies indication
             indicateUp = false;
-            durationUp += 1.0;
-            if (scoreNub >= previousNub) {cumulativeUp = fmin(cumulativeUp+1.2,durationUp); indicateUp = true;}
+            durationUp += (outputVol*0.5)+0.5; //helps stop punishing fades with score collapse
+            if (scoreNub >= previousNub) {cumulativeUp += 1.0; indicateUp = true;}
             previousNub = scoreNub;
-            
-            if (cumulativeUp*1.1 >= durationUp) bonusScore = "+" + bonusScore;
-            bonusScore = bonusScore + "-";
-            directionsOpacity = 1.0; //if you're NOT getting into the score zone, directions appear!
-            float directionsHue = backdropColour.getHue()*30.0f; //not always used
-            switch ((int)directionsHue) {
-                case 0:
-                    directions = juce::String("less bright"); break;
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                    directions = juce::String("too much air"); break;
-                case 5:
-                case 6:
-                case 7:
-                case 8:
-                case 9:
-                    directions = juce::String("allow fullness"); break;
-                case 10:
-                case 11:
-                case 12:
-                case 13:
-                    directions = juce::String("allow detail"); break;
-                case 14:
-                case 15:
-                case 16:
-                case 17:
-                case 18:
-                    directions = juce::String("allow activity"); break;
-                case 19:
-                case 20:
-                case 21:
-                case 22:
-                    directions = juce::String("less boring"); break;
-                case 23:
-                case 24:
-                case 25:
-                    directions = juce::String("less harrowing"); break;
-                case 26:
-                case 27:
-                case 28:
-                    directions = juce::String("more calm"); break;
-                case 29:
-                case 30:
-                    directions = juce::String("less bright"); break;
-            } //this is tone color interpreted as instructions. Not an AI, it's just what you'd do!
         }
     }
     
-    float scaleFont = (sqrt(vS*64.0f)*1.618f);
-    if (scaleFont > 10.0f) {
+    float scaleFont = (sqrt(vS*92.0f)*1.618f);
+    if (scaleFont > 9.0f) { //this is full size and can draw all the text
         g.setFont(scaleFont*1.618f);
-        g.setColour(juce::Colours::black);
-        g.drawText("authority "+authority, (int)scaleFont/2, (int)(23.0f*vS), displayWidth/2, 32, juce::Justification::topLeft);
-        g.drawText("zero crosses", (displayWidth/2)-(int)(scaleFont*0.618f), (int)(23.0f*vS), displayWidth/2, 32, juce::Justification::topRight);
-        g.setOpacity(fmin(directionsOpacity,1.0f));
-        g.drawText(directions, 0, (int)(23.0f*vS), displayWidth, 32, juce::Justification::centredTop);
-         //authority is the amount of varying zero cross energy, between maximum and minimum.
-        //it can't be always maximum because that is just one frequency and reads as boring, plus it doesn't translate across bassbins as well.
-        //The zero cross meter measures how long the audio can go before crossing the middle of the waveform again.
-        //As such, loudness of bass makes it go higher and loudness of treble tends to disrupt this and take away low zero cross data.
-        //Thing is, high and mid frequencies do also show up here, and it is just as subject to the need for an 'evenly spaced dot cloud'
-        //as everything else, but we hear evenness of this cloud as a sense of scale, especially when it reaches low frequencies.
-        //Simple resonant lows down here produce only one point of zero cross, which is why something as simple as an electronic kick
-        //that drops in frequency 'translates' better and is more interesting to feel and hear. Sweeping across bassbin resonances works better.
-        //But the way higher frequency content interferes with the zero cross is mix-dependent too: for instance, if you lack low mids that
-        //should be there, the zero cross will have gaps of no data and then the bass all by itself all the way at the bottom.
-        //Bringing in audio at other frequency ranges directly brings in zero cross ranges as they interfere with the zero crossings,
-        //and this can be tracked as a dot cloud like the other meters, but maximizing this area (especially with the includion of DEEP bass)
-        //is what produces a sense of imposing, majestic authority to the track.
-        //This is pretty easily screwed up by having RMS too high, peaks too clipped, and detail boosted to match what RMS is doing.
-        //The funny thing is that, since this can be made to balance with peak energy and not simply RMS, that means if you have a
-        //high power mix with lots of energy beyond simple RMS, maximizing authority means hitting on all frequencies with perfect low mids.
-        //That is a recipe for bass authority, not simply bass loudness, so authority is 'power through peaks, but for the lows'.
-        //considering what a black art that sort of thing is, it's useful to view it in this light.
-        
-        g.setOpacity(1.0f);
-        g.drawText("power "+power, (int)scaleFont/2, (int)(203*vS), displayWidth/3, 32, juce::Justification::topLeft);
-        g.drawText("peaks", (displayWidth/2)-(int)(scaleFont*0.618f), (int)(203*vS), displayWidth/2, 32, juce::Justification::topRight);
-        //power is the intensity of varying peak energy, between maximum and minimum.
-        //it can't be always maximum because that is just constant loudness and can't startle or vary.
-        //Power is the derivative, the unexpected. it's the ability of sound to be producing peak 'aura' beyond what our ears think is the median loud.
-        //we do not leave crest factor to be quiet with it, we leave crest factor so we can constantly have the ear tickled by stuff happening,
-        //that alerts the brain to peaks far beyond what the loudness seems to be. If they aren't present, the sound is boring.
-        //The key is DERIVATIVE: peaks matter to the extent that they extend beyond the RMS (root-mean-square, body/density of the sound),
-        //and power is the extent to which peaks are both happening and varying from each other constantly. That's a second derivative.
-        //This cloud expands as the capacity for loudness surprise rises: if you have continuously playing sound,
-        //whether it's a drone or saturation or simply a reverberation in your mix, it'll restrict the ability of the peak cloud
-        //to drop lower. Limiting the volume or bass of such sustaining elements works to widen the peak cloud's range,
-        //bearing in mind that the ideal situation is constant peak activity at every dB level at once at all times.
-        //This is of course impossible and a contradiction, which is what makes it interesting :)
-        //We hear 'activity at very low dB during loud sounds' as openness of the sound, drama/excitement, and mix ease of listening.
-        
-        g.drawText("detail "+detail, (int)scaleFont/2, (int)(403*vS), displayWidth/2, 32, juce::Justification::topLeft);
-        g.drawText("slews", (displayWidth/2)-(int)(scaleFont*0.618f), (int)(403*vS), displayWidth/2, 32, juce::Justification::topRight);
-        //detail is the intensity of varying slew energy, between maximum and minimum.
-        //it can't be always maximum because that is just hardness and glare and sounds bad to people.
-        //it also can't be minimum or it comes off as dull and uneventful in the treble range, so there's a balance to be struck.
-        //Recording mediums used to set hard limits to how much treble you could have in the very high frequencies, an artificial limit,
-        //but it accidentally served to restrict detail to where it would balance with power (maximized peak energy) because it would
-        //end up quieter, balanced with the more hearable RMS loudness, allowing the power to be experienced as a sound event.
-        //Modern technology has no such limitations, so detail is commonly made to balance with RMS loudness in a context where
-        //ONLY RMS remains and the peak energy is not there anymore. (also, detail can contribute to loudness)
-        //That means you can get a 'correct' RMS/detail balance, but it only highlights the lack of power from missing peak energy.
-        //When you balance detail with a loudness balance that retains power and uses it, it still sounds 'correct' but the aura
-        //of the thing is very different, because the active peak energy is also sensed and it too can be in balance with other parts of the sound.
-        //this is the same phenomenon as the balance of taste stimuli in Heinz ketchup. It's like a cheat code.
-        
         g.setOpacity(0.618f);
         g.setColour(juce::Colours::white);
-        g.drawText(bonusScore+totalPackage+authority+power+detail, 1, 1, displayWidth, (int)(20.0f*vS), juce::Justification::centred);
+        g.drawText(bonusScore, 1, 1, displayWidth, (int)(20.0f*vS), juce::Justification::centred);
         //underdrawing in white for areas prone to get covered up with dots
         g.setOpacity(1.0f);
         g.setColour(juce::Colours::black);
-        g.drawText(bonusScore+totalPackage+authority+power+detail, 0, 0, displayWidth, (int)(20.0f*vS), juce::Justification::centred);
-       //the Hit Record Letter Grade is 'totalPackage' followed by Power, Detail and Scale in order. If you have different priorities,
-        //it's fair to want those in a different order for your quality metric: bass music might go scale first, pop might want detail.
-        //I'm using power first simply because it is the most spectacular contrast between modern production and lasting hit status,
-        //and so it most highlights what is lacking in production done wrong, and music that won't last or be heard beyond the moment.
-        //The importance of totalPackage is that it's a running tally of how well balanced each of these existing categories are with each other.
-        //This is best understood with the ketchup analogy again: you can have corn syrup sweet all day long, but it gets cloying.
-        //But if you balance it with a lot of salt, and some bitterness, and sourness, no one sensation predominates and the composite
-        //ends up with a compelling, addictive profile and takes over entire supermarket shelves :)
-        //The sound of music can do that as well, and as much as any given characteristic can have its own superfans
-        //(rock for power, pop for detail, orchestration or bassmusic for scale) the ability to cross over and go huge
-        //is conditional on making ALL the categories max out, but max out in a way that is perfectly balanced.
-        //As such, you can get a high hit record score at totally different music intensities, because there's no ONE ultimate density
-        //for musical event: it seems like there's a correlation with natural phenomena similar to how we can be impressed both by
-        //a gentle rain's moderate alerting quality, and by the force of a giant scary thunderstorm. These all produce balanced
-        //point-clouds of audio data, with dangerous wind increasing the bass that gives you scale, and rain producing power and detail.
-        //So the final score letter ends up being a derivative of derivatives: where each of the categories is about how well a data point
-        //sits alongside other data points and how evenly it's distributed to produce a sensation that's a part of how music is heard,
-        //the final score letter is about how well all the parts come together into a whole, even though it's not actually
-        //made up of the other letters: the other letters are maximum scores, an indicator of where you might direct attention
-        //in fixing up a mix, but the final score is a running tally of the experience of the whole music as it unfolds.
-        //the weight of any given moment is governed by how intense the moment is, but not simply by RMS loudness, the weight of a moment
-        //over time is set by the highest peak or slew or RMS (handles scale) at that moment. So, if something dramatic happens,
-        //Meter builds more of it into the score, but if there's a quiet intro or a fade, Meter pays less attention to that in favor of
-        //caring about what happens when the music is active. Not no attention, but scaled to how intense the music is actively trying to be.
-        
+        g.drawText(bonusScore, 0, 0, displayWidth, (int)(20.0f*vS), juce::Justification::centred);
         g.setOpacity(1.0f);
         g.setFont(scaleFont);
-        g.drawText("1 kHz", (int)scaleFont, (int)(58.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("500 Hz", (int)scaleFont, (int)(77.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("200 Hz", (int)scaleFont, (int)(103.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("100 Hz", (int)scaleFont, (int)(130.02f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("60 Hz", (int)scaleFont, (int)(150.2f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("45 Hz", (int)scaleFont, (int)(164.9f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("35 Hz", (int)scaleFont, (int)(175.2f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        
-        g.drawText("-6 dB", (int)scaleFont, (int)(260.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("-12 dB", (int)scaleFont, (int)(301.02f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("-18 dB", (int)scaleFont, (int)(330.02f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("-24 dB", (int)scaleFont, (int)(350.2f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("-30 dB", (int)scaleFont, (int)(364.9f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("-36 dB", (int)scaleFont, (int)(375.2f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-
-        g.drawText("exciting", (int)scaleFont, (int)(455.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("present", (int)scaleFont, (int)(496.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-        g.drawText("absent", (int)scaleFont, (int)(525.0f*vS)-7, displayWidth/2, (int)scaleFont, juce::Justification::bottomLeft);
-
+        int drawText = (int)(scaleFont * 0.618f);
+        if (storeG < storeR && storeG < storeB) g.drawText("zero cross +", drawText, (int)(23.0f*vS), displayWidth, drawText, juce::Justification::topLeft);
+        else {
+            if (storeG > storeR && storeG > storeB) g.drawText("zero cross -", drawText, (int)(23.0f*vS), displayWidth, drawText, juce::Justification::topLeft);
+            else g.drawText("zero cross", drawText, (int)(23.0f*vS), displayWidth, drawText, juce::Justification::topLeft);
+        }
+        if (storeB < storeR && storeB < storeG) g.drawText("peak +", drawText, (int)(203*vS), displayWidth, drawText, juce::Justification::topLeft);
+        else {
+            if (storeB > storeR && storeB > storeG) g.drawText("peak -", drawText, (int)(203*vS), displayWidth, drawText, juce::Justification::topLeft);
+            else g.drawText("peak", drawText, (int)(203*vS), displayWidth, drawText, juce::Justification::topLeft);
+        }
+        if (storeR < storeG && storeR < storeB) g.drawText("slew +", drawText, (int)(403*vS), displayWidth, drawText, juce::Justification::topLeft);
+        else {
+            if (storeR > storeG && storeR > storeB) g.drawText("slew -", drawText, (int)(403*vS), displayWidth, drawText, juce::Justification::topLeft);
+            else g.drawText("slew", drawText, (int)(403*vS), displayWidth, drawText, juce::Justification::topLeft);
+        }
+        g.drawText("1 kHz", drawText, (int)(58.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("500 Hz", drawText, (int)(77.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("200 Hz", drawText, (int)(103.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("100 Hz", drawText, (int)(130.02f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("60 Hz", drawText, (int)(150.2f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("45 Hz", drawText, (int)(164.9f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("35 Hz", drawText, (int)(175.2f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("-6 dB", drawText, (int)(260.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("-12 dB", drawText, (int)(301.02f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("-18 dB", drawText, (int)(330.02f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("-24 dB", drawText, (int)(350.2f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("-30 dB", drawText, (int)(364.9f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("-36 dB", drawText, (int)(375.2f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("exciting", drawText, (int)(455.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("present", drawText, (int)(496.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
+        g.drawText("absent", drawText, (int)(525.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
         g.setColour(juce::Colours::darkgrey);
         g.setOpacity(1.0f);
         g.fillRect(0, (int)(20.0f*vS), getWidth(), 2); // outline backdrop color line
@@ -657,50 +275,67 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.setColour(juce::Colours::darkgrey);
         g.fillRect(0, (int)(200.0f*vS), getWidth(), 2);
         g.fillRect(0, (int)(400.0f*vS), getWidth(), 2); // meter borders
-
-    } else {
+    } else { //this is much smaller and needs to draw just the basics and the score bigger
         g.setColour(juce::Colours::darkgrey);
-        g.setOpacity(1.0f);
+        g.setOpacity(0.9f);
         g.fillRect(0, (int)(20.0f*vS), getWidth(), 1); // outline backdrop color line
-        g.setColour(juce::Colours::lightgrey);
-        g.fillRect(0, (int)(199.0f*vS), getWidth(), 1);
-        g.fillRect(0, (int)(399.0f*vS), getWidth(), 1); // meter borders
-        g.fillRect(0, (int)(599.0f*vS), getWidth(), 1); // meter borders
-        g.setColour(juce::Colours::darkgrey);
-        g.fillRect(0, (int)(200.0f*vS), getWidth(), 2);
-        g.fillRect(0, (int)(400.0f*vS), getWidth(), 2); // meter borders
 
-        g.setFont(scaleFont*11.0f); //larger font for the tiny window, and the style seen in ConsoleX3
+        g.setFont(displayHeight*1.125f); //larger font for the tiny window, and the style seen in ConsoleX3
         g.setOpacity(0.21f);
         g.setColour(juce::Colours::white);
-        g.drawText(bonusScore+totalPackage+authority+power+detail, 0, 1, displayWidth, displayHeight+1, juce::Justification::centred, false);
-        g.drawText(bonusScore+totalPackage+authority+power+detail, 1, 0, displayWidth+1, displayHeight, juce::Justification::centred, false);
+        g.drawText(bonusScore, 0, 1, displayWidth, displayHeight+1, juce::Justification::centred, false);
+        g.drawText(bonusScore, 1, 0, displayWidth+1, displayHeight, juce::Justification::centred, false);
         g.setOpacity(0.51f);
         g.setColour(juce::Colours::white);
-        g.drawText(bonusScore+totalPackage+authority+power+detail, 1, 1, displayWidth+1, displayHeight+1, juce::Justification::centred, false);
+        g.drawText(bonusScore, 1, 1, displayWidth+1, displayHeight+1, juce::Justification::centred, false);
         g.setOpacity(1.0f);
         g.setColour(juce::Colours::black);
-        g.drawText(bonusScore+totalPackage+authority+power+detail, 0, 0, displayWidth, displayHeight, juce::Justification::centred, false);
+        g.drawText(bonusScore, 0, 0, displayWidth, displayHeight, juce::Justification::centred, false);
     }
     
-    g.setColour(juce::Colours::grey);
-    g.fillRect((int)dataPosition, (int)(20.0f*vS), 1, (int)(579.0f*vS)); //the moving line
-    
-    float scoreFactor = (float)pow(cumulativeUp/durationUp,2.0);
-    float scaleNub = sqrt(vS*animateUp*scoreFactor);
-    
-    g.setColour(backdropColour.interpolatedWith(juce::Colour::fromFloatRGBA(scoreFactor, scoreFactor, scoreFactor, 1.0f), scoreFactor));
-    g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub))+(22.0f*vS), scaleNub*2.0f, scaleNub*2.0f);
-    
-    if (indicateUp) {
-        float workPlz = 0.875f;
-        animateUp = (161.8f+animateUp)*0.618f;
-        g.setColour(juce::Colours::white);
-        g.drawEllipse((float)dataPosition-(scaleNub*workPlz), (float)(getHeight()*(1.0-scoreNub))+(scaleNub*(1.0f-workPlz))+(22.0f*vS), scaleNub*2.0f*workPlz, scaleNub*2.0f*workPlz, sqrt(vS)*1.618f);
-    } else animateUp = fmax(1.0f,animateUp-0.618f);
+    if (peakBar > 16.0f) peakBar = 16.0f; //these are the points the score hits what is considered optimum
+    if (slewBar > 19.0f) slewBar = 19.0f; //the numbers for line height/position below
+    if (bassBar > 15.0f) bassBar = 15.0f; //are 179 and 199 divided by this, so the bars are bounded by the meters
+    peakBar *= 12.4375f;
+    slewBar *= 10.473684f;
+    bassBar *= 11.933333f;
+    float flashSquare = (peakBar+slewBar+bassBar)*0.3333333f; //we can have the flash always be at the position of the balance
+    float matchOpacity = (float)wideFlash*0.0005f;
+    int balanceWidth = (int)(sqrt(wideFlash));
+    float lineWeight = sqrt(vS)*1.618f;
+    g.setColour(juce::Colour(0, 255, 10)); g.setOpacity(matchOpacity);
+    g.fillEllipse((float)((int)dataPosition-balanceWidth), ((200.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f);
+    g.setColour(juce::Colour(0, 200, 0)); g.setOpacity(matchOpacity);
+    g.drawEllipse((float)((int)dataPosition-balanceWidth), ((200.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f,lineWeight);
+    g.setOpacity(1.0f);
+    g.fillRect((int)dataPosition-(int)bassBarWidth, (int)((200.0f-bassBar)*vS), (int)(bassBarWidth*2.0), (int)(bassBar*vS));
 
+    g.setColour(juce::Colour(10, 90, 255)); g.setOpacity(matchOpacity);
+    g.fillEllipse((float)((int)dataPosition-balanceWidth), ((400.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f);
+    g.setColour(juce::Colour(0, 20, 200)); g.setOpacity(matchOpacity);
+    g.drawEllipse((float)((int)dataPosition-balanceWidth), ((400.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f,lineWeight);
+    g.setOpacity(1.0f);
+    g.fillRect((int)dataPosition-(int)peakBarWidth, (int)((400.0f-peakBar)*vS), (int)(peakBarWidth*2.0), (int)(peakBar*vS));
+
+    g.setColour(juce::Colour(255, 10, 0)); g.setOpacity(matchOpacity);
+    g.fillEllipse((float)((int)dataPosition-balanceWidth), ((600.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f);
+    g.setColour(juce::Colour(180, 0, 0)); g.setOpacity(matchOpacity);
+    g.drawEllipse((float)((int)dataPosition-balanceWidth), ((600.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f,lineWeight);
+    g.setOpacity(1.0f);
+    g.fillRect((int)dataPosition-(int)slewBarWidth, (int)((600.0f-slewBar)*vS), (int)(slewBarWidth*2.0), (int)(slewBar*vS));
+
+    float scoreFactor = (float)pow(pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894),1.618033988749894);
+    float scaleNub = (float)sqrt(vS*animateUp*(cumulativePlus/durationPlus));
+    g.setColour(backdropColour.interpolatedWith(juce::Colour::fromFloatRGBA(scoreFactor, scoreFactor, scoreFactor, 1.0f), scoreFactor));
+    g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*numberScore*0.025f), scaleNub*2.0f, scaleNub*2.0f);
+    if (indicateUp) {
+        float insetWhite = 0.86f;
+        animateUp = (64.0f+animateUp)*0.618f;
+        g.setColour(juce::Colours::white);
+        g.drawEllipse((float)dataPosition-(scaleNub*insetWhite), (float)(getHeight()*numberScore*0.025f)+(scaleNub*(1.0f-insetWhite)), scaleNub*2.0f*insetWhite, scaleNub*2.0f*insetWhite, lineWeight);
+    } else animateUp = fmax(1.618f,animateUp-1.618f);
     g.setColour(juce::Colours::black);
-    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*(1.0-scoreNub))+(22.0f*vS), scaleNub*2.0f, scaleNub*2.0f, sqrt(vS)*1.618f);
+    g.drawEllipse((float)dataPosition-scaleNub, (float)(getHeight()*numberScore*0.025f), scaleNub*2.0f, scaleNub*2.0f, lineWeight);
    
     g.setColour (findColour(juce::ResizableWindow::backgroundColourId).interpolatedWith (juce::Colours::black, 0.25f));
     g.fillRect(0, 0, getWidth(), 2);
