@@ -195,7 +195,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             peakBarWidth = departureRMS;
             slewBarWidth = departureSlew;
             bassBarWidth = departureZero;
-            durationPlus += (outputVol*0.618033988749894)+0.381966011250106; //helps stop punishing fades with score collapse
+            durationPlus += (outputVol*outputVol*0.618033988749894)+0.381966011250106;
             blackLine = sqrt(departureZero * departureRMS * departureSlew)*0.3f; //this produces the basis for our number score
             
             double diffA = fabs(peakBar - slewBar)+1.0;
@@ -204,7 +204,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             double cumulativeAmount = sqrt(diffA*diffB*diffC);
             
             wideFlash = (5000.0f*outputVol)/cumulativeAmount;
-            cumulativePlus += fmax(fmin(blackLine/cumulativeAmount,outputVol*outputVol),-outputVol*outputVol);
+            cumulativePlus += fmin(blackLine/cumulativeAmount,outputVol*outputVol);
             
             backK[count] = (float)pow((blackLine*0.618033988749894)/cumulativeAmount,1.618033988749894); //opacity of dot on color bar
             backP[count] = 19.0f-((peakBar+slewBar+bassBar)*0.3333f); //rough positioning of dot on color bar
@@ -215,7 +215,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             else bonusScore = juce::String(" ");
             scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //only for uppies indication
             indicateUp = false;
-            durationUp += (outputVol*0.618033988749894)+0.381966011250106; //helps stop punishing fades with score collapse
+            durationUp += (outputVol*outputVol*0.618033988749894)+0.381966011250106;
             if (scoreNub >= previousNub) {cumulativeUp += 1.0; indicateUp = true;}
             previousNub = scoreNub;
         }
