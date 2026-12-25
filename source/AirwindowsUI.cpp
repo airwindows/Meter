@@ -241,7 +241,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
     g.fillRect((float)dataPosition-((cursorWidth*cursorWidth*0.5f)-1.0f), 0.0f, 1.618f, 19.0f*vS); //left edge highlight
     for (unsigned long trackDots = 1; trackDots < totalBar; trackDots++) //count through all the points in the array
     {
-        float dotWeight = pow(barBins[trackDots]/highestDotWeight,3.0f);
+        float dotWeight = sin(barBins[trackDots]/highestDotWeight);
         g.setColour(juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, dotWeight));
         g.fillRect((float)dataPosition-(cursorWidth*cursorWidth*0.5f), trackDots*vS, cursorWidth*cursorWidth, 1.0f*vS); //draw the dot weights as white-to-black tiny cursor bar
     }
