@@ -135,8 +135,10 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         
         g.setColour(juce::Colour::fromFloatRGBA(backR[count], backG[count], backB[count], 1.0f));
         g.fillRect((float)(count)-0.25f, 0.0f, 1.5f, 19.5f*vS); //top bar
+        
         g.setColour(juce::Colours::black); g.setOpacity(backK[count]);
-        g.fillRect((float)(count)-0.25f, (backP[count]-backB[count])*vS, 1.5f, (1.0f+backB[count])*vS); //dots
+        g.fillRect((float)(count)-0.25f, (backP[count]-backK[count])*vS, 1.5f, (1.0f+backK[count])*vS); //dots
+        barBins[(unsigned long)fmax(fmin(backP[count],20.0),0.0)] += backK[count]; //add value of dot to array
         
         unsigned long bintracker;
         bintracker = (unsigned long)((peakL-((180.0f-sustainedClip)*1.618033988749894f)) * (0.005f*(float)totalBins));
@@ -195,7 +197,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             peakBarWidth = departureRMS;
             slewBarWidth = departureSlew;
             bassBarWidth = departureZero;
-            durationPlus += (outputVol*outputVol*0.618033988749894)+0.381966011250106;
+            durationPlus += (outputVol*0.5)+0.5; //helps stop punishing fades with score collapse
             blackLine = sqrt(departureZero * departureRMS * departureSlew)*0.3f; //this produces the basis for our number score
             
             double diffA = fabs(peakBar - slewBar)+1.0;
@@ -204,18 +206,28 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             double cumulativeAmount = sqrt(diffA*diffB*diffC);
             
             wideFlash = (5000.0f*outputVol)/cumulativeAmount;
-            cumulativePlus += fmin(blackLine/cumulativeAmount,outputVol*outputVol);
+            cumulativePlus += blackLine/cumulativeAmount;
             
             backK[count] = (float)pow((blackLine*0.618033988749894)/cumulativeAmount,1.618033988749894); //opacity of dot on color bar
             backP[count] = 19.0f-((peakBar+slewBar+bassBar)*0.3333f); //rough positioning of dot on color bar
             
+            barBins[(unsigned long)fmax(fmin(backP[count],20.0),0.0)] += backK[count]; //add value of dot to array
+            float totalDotWeight = 0.0f;
+            float highestDotWeight = 1.0f;
+            for (unsigned long trackDots = 1; trackDots < totalBar; trackDots++) //count through all the points in the array
+            {
+                totalDotWeight += barBins[trackDots];
+                if (barBins[trackDots] > highestDotWeight) highestDotWeight = barBins[trackDots];
+            }
+            double outputDivisor = totalDotWeight / highestDotWeight;
+            
             if (cumulativePlus > durationPlus) cumulativePlus = durationPlus;
-            numberScore = (1.0/pow(pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894),1.618033988749894));
+            numberScore = (6.18033988749894/pow(pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894),1.618033988749894))/outputDivisor;
             if (numberScore < 1000.0) bonusScore = juce::String((int)numberScore);
             else bonusScore = juce::String(" ");
             scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //only for uppies indication
             indicateUp = false;
-            durationUp += (outputVol*outputVol*0.618033988749894)+0.381966011250106;
+            durationUp += (outputVol*0.5)+0.5; //helps stop punishing fades with score collapse
             if (scoreNub >= previousNub) {cumulativeUp += 1.0; indicateUp = true;}
             previousNub = scoreNub;
         }
@@ -330,7 +342,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
     g.fillEllipse((float)dataPosition-scaleNub, (float)(getHeight()*numberScore*0.025f), scaleNub*2.0f, scaleNub*2.0f);
     if (indicateUp) {
         float insetWhite = 0.86f;
-        animateUp = (96.0f+animateUp)*0.618f;
+        animateUp = (64.0f+animateUp)*0.618f;
         g.setColour(juce::Colours::white);
         g.drawEllipse((float)dataPosition-(scaleNub*insetWhite), (float)(getHeight()*numberScore*0.025f)+(scaleNub*(1.0f-insetWhite)), scaleNub*2.0f*insetWhite, scaleNub*2.0f*insetWhite, lineWeight);
     } else animateUp = fmax(1.618f,animateUp-1.618f);

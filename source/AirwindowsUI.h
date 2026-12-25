@@ -158,6 +158,7 @@ struct AirwindowsMeter : public juce::Component
 
     static constexpr int dataPoints = 5151;
     static constexpr int totalBins = 14;
+    static constexpr int totalBar = 20;
     juce::Colour backdropColour = juce::Colours::white;
     juce::Colour cachedColour = juce::Colours::white;
     juce::Colour pluginColour = juce::Colours::white; //will be set to the plugin's background color: for blanking the tonecolor bars
@@ -207,6 +208,8 @@ struct AirwindowsMeter : public juce::Component
     std::array<float, totalBins+2> peakTrack; //arrays can be counted from zero and have X elements
     std::array<float, totalBins+2> slewTrack; //there's a place where Meter works with <= totalBins
     std::array<float, totalBins+2> bassTrack; //let's make sure the arrays don't exceed their boundaries
+    
+    std::array<float, totalBar+2> barBins; //we are storing all dots drawn on the color bar, to grade for evenness
     
     std::array<float, dataPoints+2> dataPL;
     std::array<float, dataPoints+2> dataPR;
@@ -302,6 +305,12 @@ struct AirwindowsMeter : public juce::Component
             slewTrack[count] = 0.0f;
             bassTrack[count] = 0.0f;
         }
+        peakTrack[0] = slewTrack[0] = bassTrack[0] = 0.0f;
+        for (unsigned long count = 0; count < totalBar; ++count) //count through all the points in the array
+        {
+            barBins[count] = 1.0f;
+        }
+        barBins[0] = 100.0;
         for (unsigned long count = 0; count < dataPoints; ++count) //count through all the points in the array
         {
             dataPL[count] = 0.0f;
