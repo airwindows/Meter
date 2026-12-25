@@ -212,8 +212,8 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             backP[count] = 19.0f-((peakBar+slewBar+bassBar)*0.3333f); //rough positioning of dot on color bar
             
             barBins[(unsigned long)fmax(fmin(backP[count],20.0),0.0)] += backK[count]; //add value of dot to array
-            float totalDotWeight = 0.0f;
-            float highestDotWeight = 1.0f;
+            totalDotWeight = 0.0f;
+            highestDotWeight = 1.0f;
             for (unsigned long trackDots = 1; trackDots < totalBar; trackDots++) //count through all the points in the array
             {
                 totalDotWeight += barBins[trackDots];
@@ -233,6 +233,22 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         }
     }
     
+    float cursorWidth = fmin(totalDotWeight/highestDotWeight,sqrt(47.8f*vS));
+    //vS is vertical scaling, but we're using it here to make the maximum cursor shape a perfect 2.39/1 like a tiny Cinerama for 'ultrawide scope'
+    g.setColour(juce::Colours::white); g.setOpacity(0.618f);
+    g.fillRect((float)dataPosition-(cursorWidth*cursorWidth*0.5f), 0.0f, cursorWidth*cursorWidth, 20.0f*vS); //fill the tiny cursor bar with white
+    g.fillRect((float)dataPosition-(cursorWidth*cursorWidth*0.5f), 1.0f, (cursorWidth*cursorWidth)-1.0f, 0.618f*vS); //top edge highlight
+    g.fillRect((float)dataPosition-((cursorWidth*cursorWidth*0.5f)-1.0f), 0.0f, 1.618f, 19.0f*vS); //left edge highlight
+    for (unsigned long trackDots = 1; trackDots < totalBar; trackDots++) //count through all the points in the array
+    {
+        float dotWeight = pow(barBins[trackDots]/highestDotWeight,3.0f);
+        g.setColour(juce::Colour::fromFloatRGBA(0.0f, 0.0f, 0.0f, dotWeight));
+        g.fillRect((float)dataPosition-(cursorWidth*cursorWidth*0.5f), trackDots*vS, cursorWidth*cursorWidth, 1.0f*vS); //draw the dot weights as white-to-black tiny cursor bar
+    }
+    g.setColour(juce::Colours::black);
+    g.drawRect((float)dataPosition-(cursorWidth*cursorWidth*0.5f), 0.0f, cursorWidth*cursorWidth, 21.0f*vS, 1.0f); //outline the tiny cursor bar
+    //draw the color-bar cursor under the score number so the number can always be read
+
     float scaleFont = (sqrt(vS*92.0f)*1.618f);
     if (scaleFont > 9.0f) { //this is full size and can draw all the text
         g.setFont(scaleFont*1.618f);
@@ -335,7 +351,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
     g.drawEllipse((float)((int)dataPosition-balanceWidth), ((600.0f-flashSquare)*vS)-balanceWidth, balanceWidth*2.0f, balanceWidth*2.0f,lineWeight);
     g.setOpacity(1.0f);
     g.fillRect((int)dataPosition-(int)slewBarWidth, (int)((600.0f-slewBar)*vS), (int)(slewBarWidth*2.0), (int)(slewBar*vS));
-
+    
     float scoreFactor = (float)pow(pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894),1.618033988749894);
     float scaleNub = (float)sqrt(vS*animateUp*(cumulativePlus/durationPlus));
     g.setColour(backdropColour.interpolatedWith(juce::Colour::fromFloatRGBA(scoreFactor, scoreFactor, scoreFactor, 1.0f), scoreFactor));

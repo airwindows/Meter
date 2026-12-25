@@ -172,6 +172,8 @@ struct AirwindowsMeter : public juce::Component
     float slewBarWidth = 0.0f;
     float bassBarWidth = 0.0f;
     double wideFlash = 0.0;
+    float totalDotWeight = 0.0f;
+    float highestDotWeight = 1.0f;
     double cumulativePlus = 0.0;
     double durationPlus = 32.0;
     double blackLine = 0.0;
@@ -267,6 +269,8 @@ struct AirwindowsMeter : public juce::Component
         slewBarWidth = 0.0f;
         bassBarWidth = 0.0f;
         wideFlash = 0.0;
+        totalDotWeight = 0.0f;
+        highestDotWeight = 1.0f;
         totalPackage = juce::String();
         numberScore = 101.0;
         bonusScore = juce::String();
@@ -310,7 +314,7 @@ struct AirwindowsMeter : public juce::Component
         {
             barBins[count] = 1.0f;
         }
-        barBins[0] = 100.0;
+        barBins[0] = 1.0;
         for (unsigned long count = 0; count < dataPoints; ++count) //count through all the points in the array
         {
             dataPL[count] = 0.0f;
@@ -331,9 +335,9 @@ struct AirwindowsMeter : public juce::Component
             dataDRR[count] = 0.0f;
             dataDZL[count] = 0.0f;
             dataDZR[count] = 0.0f;
-            backR[count] = pluginColour.getFloatRed();
-            backG[count] = pluginColour.getFloatGreen();
-            backB[count] = pluginColour.getFloatBlue();
+            backR[count] = 1.0f;
+            backG[count] = 1.0f;
+            backB[count] = 1.0f;
             backK[count] = 0.0f;
             backP[count] = 0.0f;
         }
