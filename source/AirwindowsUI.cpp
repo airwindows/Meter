@@ -42,6 +42,9 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.fillRect(0, (int)(550.2f*vS), getWidth(),1);
         g.fillRect(0, (int)(564.9f*vS), getWidth(),1);
         g.fillRect(0, (int)(575.2f*vS), getWidth(),1);
+        
+        g.fillRect(0, (int)(200.0f*vS), getWidth(), 2);
+        g.fillRect(0, (int)(400.0f*vS), getWidth(), 2); // meter borders
     } else {
         g.fillAll(backdropColour);
     } //blank screen before doing anything, unless our draw covers the whole display anyway
@@ -87,8 +90,10 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         
         g.setColour(juce::Colour(0, 0, 0));
         g.fillRect((float)count, (float)((beamZero-(departureZero)*0.5f)*vS), 1.0f, departureZero*vS); //draw beamZero
-        g.fillRect((float)count, (float)((400.0f-(beamRMS+departureRMS))*vS), 1.0f, departureRMS*vS); //draw beamRMS
-        g.fillRect((float)count, (float)((400.0f-beamRMS)*vS), 1.0f, 1.618f); //even when very thin
+        if (beamRMS > 1.0f) {
+            g.fillRect((float)count, (float)((400.0f-(beamRMS+departureRMS))*vS), 1.0f, departureRMS*vS); //draw beamRMS
+            g.fillRect((float)count, (float)((400.0f-beamRMS)*vS), 1.0f, 1.618f); //even when very thin
+        }
         g.fillRect((float)count, (float)((600.0f-beamSlew)*vS), 1.0f, departureSlew*vS); //draw beamSlew
 
         psDotSizeL = (dataPL[count]*64.0f) / (fabs((peakL*0.945433426957143f)-slewL)+6.18033988749894f);
@@ -98,10 +103,10 @@ void AirwindowsMeter::paint(juce::Graphics &g)
                                                                        fmax(((peakL*0.945433426957143f)-slewL),0.0f)*0.012f, 1.0f, 1.0f));
         else if (slewL > peakL) g.setColour(juce::Colour::fromFloatRGBA(fmin((64.0f+slewL)/128.0f,1.0f), 0.0f, 0.0f, 1.0f));
         else                    g.setColour(juce::Colour::fromFloatRGBA(0.0f, fmax((160.0f-peakL)/160.0f,0.0f), 0.0f, 1.0f)); //set COLOR
-        g.fillRect((float)count, (float)((400.0f - peakL)*vS), psDotSizeL+0.618f, (psDotSizeL+0.618f)*vS);
         
-        if (slewL > 194.0f) g.fillRect((float)count, (float)((599.0f-(sqrt(slewL-194.0f)*1.618f))*vS), 1.618f, (float)(sqrt(slewL-194.0f)*1.618f)*vS);
-        else g.fillRect((float)count, (float)((600.0f-slewL)*vS), slewDotSizeL+0.618f, slewDotSizeL*vS); //draw slew
+        if (peakL > 1.0f) g.fillRect((float)count, (float)((400.0f - peakL)*vS), psDotSizeL+0.618f, (psDotSizeL+0.618f)*vS);
+        
+        g.fillRect((float)count, (float)((600.0f-slewL)*vS), slewDotSizeL+0.618f, slewDotSizeL*vS); //draw slew
         
         if (bassL < 199.0f-(bassDotSizeL+fmax(pow(peakL/140.0f,4.0f),0.0f))) g.fillRect((float)count, bassL*vS, bassDotSizeL+fmax(pow(peakL/140.0f,4.0f),0.0f), (bassDotSizeL+fmax(pow(peakL/140.0f,4.0f),0.0f))*vS); //zero cross subs
         //end draw dots on meters L
@@ -125,10 +130,10 @@ void AirwindowsMeter::paint(juce::Graphics &g)
                                                                        fmax(((peakR*0.945433426957143f)-slewR),0.0f)*0.012f, 1.0f, 1.0f));
         else if (slewR > peakR) g.setColour(juce::Colour::fromFloatRGBA(fmin((64.0f+slewR)/128.0f,1.0f), 0.0f, 0.0f, 1.0f));
         else                    g.setColour(juce::Colour::fromFloatRGBA(0.0f, fmax((160.0f-peakR)/160.0f,0.0f), 0.0f, 1.0f)); //set COLOR
-        g.fillRect((float)count, (float)((400.0f - peakR)*vS), psDotSizeR+0.618f, (psDotSizeR+0.618f)*vS);
         
-        if (slewR > 194.0f) g.fillRect((float)count, (float)((599.0f-(sqrt(slewR-194.0f)*1.618f))*vS), 1.618f, (float)(sqrt(slewR-194.0f)*1.618f)*vS);
-        else g.fillRect((float)count, (float)((600.0f-slewR)*vS), slewDotSizeR+0.618f, slewDotSizeR*vS); //draw slew
+        if (peakR > 1.0f) g.fillRect((float)count, (float)((400.0f - peakR)*vS), psDotSizeR+0.618f, (psDotSizeR+0.618f)*vS);
+        
+        g.fillRect((float)count, (float)((600.0f-slewR)*vS), slewDotSizeR+0.618f, slewDotSizeR*vS); //draw slew
         
         if (bassR < 199.0f-(bassDotSizeR+fmax(pow(peakR/140.0f,4.0f),0.0f))) g.fillRect((float)count, bassR*vS, bassDotSizeR+fmax(pow(peakR/140.0f,4.0f),0.0f), (bassDotSizeR+fmax(pow(peakL/140.0f,4.0f),0.0f))*vS); //zero cross subs
         //end draw dots on meters R
@@ -296,13 +301,6 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.setColour(juce::Colours::darkgrey);
         g.setOpacity(1.0f);
         g.fillRect(0, (int)(20.0f*vS), getWidth(), 2); // outline backdrop color line
-        g.setColour(juce::Colours::lightgrey);
-        g.fillRect(0, (int)(199.0f*vS), getWidth(), 1);
-        g.fillRect(0, (int)(399.0f*vS), getWidth(), 1); // meter borders
-        g.fillRect(0, (int)(599.0f*vS), getWidth(), 1); // meter borders
-        g.setColour(juce::Colours::darkgrey);
-        g.fillRect(0, (int)(200.0f*vS), getWidth(), 2);
-        g.fillRect(0, (int)(400.0f*vS), getWidth(), 2); // meter borders
     } else { //this is much smaller and needs to draw just the basics and the score bigger
         g.setColour(juce::Colours::darkgrey);
         g.setOpacity(0.9f);
