@@ -42,7 +42,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.fillRect(0, (int)(550.2f*vS), getWidth(),1);
         g.fillRect(0, (int)(564.9f*vS), getWidth(),1);
         g.fillRect(0, (int)(575.2f*vS), getWidth(),1);
-        
+    
         g.fillRect(0, (int)(200.0f*vS), getWidth(), 2);
         g.fillRect(0, (int)(400.0f*vS), getWidth(), 2); // meter borders
     } else {
@@ -226,15 +226,24 @@ void AirwindowsMeter::paint(juce::Graphics &g)
             }
             double outputDivisor = totalDotWeight / highestDotWeight;
             
-            if (cumulativePlus > durationPlus) cumulativePlus = durationPlus;
-            numberScore = (6.18033988749894/pow(pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894),1.618033988749894))/outputDivisor;
-            if (numberScore < 1000.0) bonusScore = juce::String((int)numberScore);
-            else bonusScore = juce::String(" ");
-            scoreNub = fmax(fmin(cumulativePlus/durationPlus,1.0),0.0); //only for uppies indication
-            indicateUp = false;
-            durationUp += (outputVol*0.5)+0.5; //helps stop punishing fades with score collapse
+            //bigger is better for cumulative/duration, we divide by what we get here to get a high score number like #1 or low like #999
+            if (cumulativePlus/durationPlus < scoreNub) scoreNub = cumulativePlus/durationPlus; //take drops immediately
+            else scoreNub += fmin(cumulativePlus/durationPlus-scoreNub,outputVol*outputVol*0.00618033988749894); //slew restrict increases moderately
+            //the slew restrict limits how fast the energy rise metric can go DOWN: it's mostly about builds, not fades
+            
+            indicateUp = false; durationUp += (outputVol*0.5)+0.5; //also helps not punish fades with score collapse
             if (scoreNub >= previousNub) {cumulativeUp += 1.0; indicateUp = true;}
             previousNub = scoreNub;
+            //this is the ongoing 'how consistently is the energy rising' metric
+            
+            numberScore = (6.18033988749894/pow( pow(cumulativePlus/durationPlus,1.618033988749894)*pow(cumulativeUp/durationUp,1.618033988749894) ,1.618033988749894)) /outputDivisor;
+            //this is our big score maker, that incorporates 'slow build' quality and 'dot weight maximizing'
+            //slow build means Meter likes it if the score is increasing as in Stairway to Heaven and many more
+            //dot weight maximizing means if the hot moments are happening at all energy levels that's good
+            if (numberScore < 1.45) numberScore = 1.45; //top position of nub should not overlap: (int) 1.45 is still 1
+            if (numberScore < 1000.0) bonusScore = juce::String((int)numberScore);
+            else bonusScore = juce::String(" ");
+            
         }
     }
     
@@ -300,7 +309,7 @@ void AirwindowsMeter::paint(juce::Graphics &g)
         g.drawText("absent", drawText, (int)(525.0f*vS)-7, displayWidth, drawText, juce::Justification::bottomLeft);
         g.setColour(juce::Colours::darkgrey);
         g.setOpacity(1.0f);
-        g.fillRect(0, (int)(20.0f*vS), getWidth(), 2); // outline backdrop color line
+        g.fillRect(0, (int)(21.0f*vS), getWidth(), 2); // outline backdrop color line
     } else { //this is much smaller and needs to draw just the basics and the score bigger
         g.setColour(juce::Colours::darkgrey);
         g.setOpacity(0.9f);
